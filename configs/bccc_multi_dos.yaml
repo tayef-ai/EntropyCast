@@ -1,0 +1,98 @@
+description: >
+  Secondary multi-attack experiment on BCCC-CIC-IDS2017.  Forecasters are
+  trained and validated on Monday benign traffic, calibrated on early Wednesday
+  benign traffic, and tested on one contiguous Wednesday stream containing
+  benign background traffic plus back-to-back DoS Slowloris, SlowHTTPTest,
+  Hulk, and GoldenEye episodes.  This tests generalization across days and
+  across several attack families rather than a single DDoS-LOIT episode.
+
+data_root: null
+
+dataset:
+  name: bccc-cic-ids2017-wednesday-multi-dos
+  window: 10s
+  channels: [src_ip, dst_ip, src_port, dst_port, src_dst_pair]
+  max_forward_fill: 6
+  train:
+    - sources:
+        - path: monday_benign.csv
+          start: "2017-07-03 08:00:00"
+          end: "2017-07-03 11:30:00"
+  validation:
+    - sources:
+        - path: monday_benign.csv
+          start: "2017-07-03 11:45:00"
+          end: "2017-07-03 13:00:00"
+  calibration:
+    - sources:
+        - path: wednesday_benign.csv
+          start: "2017-07-05 07:45:00"
+          end: "2017-07-05 08:38:00"
+  test:
+    - sources:
+        - path: wednesday_benign.csv
+          start: "2017-07-05 08:40:00"
+          end: "2017-07-05 10:40:00"
+        - path: dos_slowloris.csv
+          start: "2017-07-05 08:40:00"
+          end: "2017-07-05 10:40:00"
+        - path: dos_slowhttptest.csv
+          start: "2017-07-05 08:40:00"
+          end: "2017-07-05 10:40:00"
+        - path: dos_hulk.csv
+          start: "2017-07-05 08:40:00"
+          end: "2017-07-05 10:40:00"
+        - path: dos_golden_eye.csv
+          start: "2017-07-05 08:40:00"
+          end: "2017-07-05 10:40:00"
+
+model:
+  seq_len: 10
+  horizon: 3
+  names: [persistence, ridge, lstm, transformer, hybrid]
+  seeds: [42, 43, 44]
+  epochs: 30
+  batch_size: 64
+  patience: 6
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  device: auto
+  ridge_alpha: 10.0
+  lstm:
+    hidden_size: 64
+    num_layers: 1
+    dropout: 0.1
+  transformer:
+    d_model: 64
+    num_heads: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+  hybrid:
+    conv_filters: 32
+    kernel_size: 5
+    lstm_units: 64
+    d_model: 64
+    num_heads: 2
+    dense_units: [64, 48]
+    dropout: 0.2
+
+detector:
+  conformal_alpha: 0.01
+  channel_quantile: 0.95
+  calibration_block_size: 10
+  cusum_kappa: 0.5
+  target_false_alarms_per_hour: 0.5
+  calibration_sim_length: 360
+  calibration_sim_streams: 200
+  calibration_seed: 2025
+  adaptive_gamma: 0.02
+  adaptive_gate_hold_windows: 20
+  adaptive_state_fraction: 0.25
+  adaptive_min_scale_fraction: 0.1
+  alarm_hold_windows: 5
+  episode_gap_windows: 2
+  alarm_merge_gap_windows: 5
+  attribution_windows: 5
+  bootstrap_samples: 200
+  bootstrap_block_size: 10
